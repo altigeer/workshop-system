@@ -1,0 +1,279 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Customer {
+  id             Int      @id @default(autoincrement())
+  customerNumber String?  @unique
+  name           String
+  phone          String   @unique
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  vehicles Vehicle[]
+}
+
+model Vehicle {
+  id            Int     @id @default(autoincrement())
+  vehicleNumber String? @unique
+  customerId    Int
+
+  plate        String?
+  vin          String? @unique
+  make         String  @default("Nissan")
+  model        String  @default("Altima")
+  year         String?
+  color        String?
+  engineType   String?
+  transmission String?
+  mileage      String?
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  customer Customer @relation(fields: [customerId], references: [id])
+  jobCards JobCard[]
+}
+
+model JobCard {
+  id            Int     @id @default(autoincrement())
+  jobCardNumber String? @unique
+  vehicleId     Int
+
+  status          String @default("open")
+  customerNotes   String?
+  technicianNotes String?
+  internalNotes   String?
+  diagnosis       String?
+
+  subtotal        Decimal @default(0) @db.Decimal(10, 2)
+  discount        Decimal @default(0) @db.Decimal(10, 2)
+  total           Decimal @default(0) @db.Decimal(10, 2)
+  paidAmount      Decimal @default(0) @db.Decimal(10, 2)
+  remainingAmount Decimal @default(0) @db.Decimal(10, 2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  closedAt  DateTime?
+
+  vehicle     Vehicle          @relation(fields: [vehicleId], references: [id])
+  services    JobCardService[]
+  parts       JobCardPart[]
+  payments    Payment[]
+  attachments Attachment[]
+  invoice     Invoice?
+}
+
+model ServiceCatalog {
+  id               Int      @id @default(autoincrement())
+  name             String
+  category         String
+  defaultPrice     Decimal  @db.Decimal(10, 2)
+  estimatedMinutes Int?
+  isPackage        Boolean  @default(false)
+  isActive         Boolean  @default(true)
+  sortOrder        Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  jobCardServices JobCardService[]
+}
+
+model JobCardService {
+  id        Int @id @default(autoincrement())
+  jobCardId Int
+  serviceId Int
+
+  qty      Int     @default(1)
+  price    Decimal @db.Decimal(10, 2)
+  discount Decimal @default(0) @db.Decimal(10, 2)
+  total    Decimal @db.Decimal(10, 2)
+  createdAt DateTime @default(now())
+
+  jobCard JobCard        @relation(fields: [jobCardId], references: [id], onDelete: Cascade)
+  service ServiceCatalog @relation(fields: [serviceId], references: [id])
+}
+
+model Service {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String?
+  price       Decimal  @db.Decimal(10, 2)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Part {
+  id         Int     @id @default(autoincrement())
+  partNumber String? @unique
+  name       String
+  category   String?
+  brand      String?
+  costPrice  Decimal @default(0) @db.Decimal(10, 2)
+  price      Decimal @db.Decimal(10, 2)
+  stock      Int     @default(0)
+  minStock   Int     @default(0)
+  location   String?
+  isActive   Boolean @default(true)
+
+  jobCardParts JobCardPart[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model JobCardPart {
+  id        Int @id @default(autoincrement())
+  jobCardId Int
+  partId    Int
+
+  quantity Int     @default(1)
+  price    Decimal @db.Decimal(10, 2)
+  total    Decimal @default(0) @db.Decimal(10, 2)
+  createdAt DateTime @default(now())
+
+  jobCard JobCard @relation(fields: [jobCardId], references: [id], onDelete: Cascade)
+  part    Part    @relation(fields: [partId], references: [id])
+}
+
+model Invoice {
+  id            Int     @id @default(autoincrement())
+  invoiceNumber String? @unique
+  jobCardId     Int     @unique
+
+  status String @default("DRAFT")
+
+  subtotal        Decimal @default(0) @db.Decimal(10, 2)
+  discount        Decimal @default(0) @db.Decimal(10, 2)
+  taxAmount       Decimal @default(0) @db.Decimal(10, 2)
+  total           Decimal @default(0) @db.Decimal(10, 2)
+  paidAmount      Decimal @default(0) @db.Decimal(10, 2)
+  remainingAmount Decimal @default(0) @db.Decimal(10, 2)
+
+  notes         String?
+  warrantyNotes String?
+
+  issuedAt DateTime?
+  dueAt    DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  jobCard  JobCard      @relation(fields: [jobCardId], references: [id], onDelete: Cascade)
+  items    InvoiceItem[]
+  payments Payment[]
+}
+
+model InvoiceItem {
+  id        Int @id @default(autoincrement())
+  invoiceId Int
+
+  itemType   String
+  sourceId   Int?
+  description String
+
+  quantity  Int     @default(1)
+  unitPrice Decimal @db.Decimal(10, 2)
+  discount  Decimal @default(0) @db.Decimal(10, 2)
+  total     Decimal @db.Decimal(10, 2)
+
+  createdAt DateTime @default(now())
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+}
+
+model Payment {
+  id            Int     @id @default(autoincrement())
+  paymentNumber String? @unique
+  jobCardId     Int
+  invoiceId     Int?
+
+  method       String
+  amount       Decimal @db.Decimal(10, 2)
+  reference    String?
+  receiptImage String?
+  notes        String?
+  paidAt       DateTime @default(now())
+  createdAt    DateTime @default(now())
+
+  jobCard JobCard  @relation(fields: [jobCardId], references: [id], onDelete: Cascade)
+  invoice Invoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+}
+
+model Supplier {
+  id             Int     @id @default(autoincrement())
+  supplierNumber String? @unique
+  name           String
+  phone          String?
+  whatsapp       String?
+  email          String?
+  address        String?
+  notes          String?
+  isActive       Boolean @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Attachment {
+  id        Int @id @default(autoincrement())
+  jobCardId Int
+
+  type      String
+  url       String
+  notes     String?
+  createdAt DateTime @default(now())
+
+  jobCard JobCard @relation(fields: [jobCardId], references: [id], onDelete: Cascade)
+}
+
+model ActivityLog {
+  id          Int      @id @default(autoincrement())
+  action      String
+  entityType  String
+  entityId    Int?
+  description String?
+  userName    String?
+  createdAt   DateTime @default(now())
+}
+
+enum UserRole {
+  ADMIN
+  EMPLOYEE
+  RECEPTION
+  TECHNICIAN
+  ACCOUNTANT
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  username     String   @unique
+  passwordHash String
+  role         UserRole @default(EMPLOYEE)
+  isActive     Boolean  @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  lastLogin DateTime?
+
+  sessions UserSession[]
+}
+
+model UserSession {
+  id        Int      @id @default(autoincrement())
+  token     String   @unique
+  userId    Int
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+}
